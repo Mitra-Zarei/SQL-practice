@@ -1,0 +1,258 @@
+/* Practice some SELECT queries using GROUP functions and GROUP BY
+List the total (unitprice * quantity) as “Total Value” by orderid for the top 5 orders.  (That is, the five orders with the highest Total Value.)  */
+SELECT orderid, 
+       SUM(unitprice * quantity) AS totalvalue
+FROM orders
+GROUP BY orderid 
+ORDER BY 2 DESC LIMIT 5;
+
+--How many products does Northwinds have in inventory?  
+SELECT COUNT(productid)
+FROM products
+WHERE unitsinstock > 0 ;
+
+--How many products are out of stock? 
+SELECT COUNT(productid)
+FROM products
+WHERE unitsinstock = 0 ;
+
+--From which supplier(s) does Northwinds carry the fewest products?
+SELECT suplierid, COUNT(productid)
+FROM products
+GROUP BY suplierid
+ORDER BY 2 LIMIT 1;
+
+--Which Northwinds employees (just show their employeeid) had over 100 orders ?
+SELECT employeeid , 
+       COUNT(orderid) 
+FROM orders
+GROUP BY employeeid
+HAVING COUNT(orderid) > 100
+ORDER BY 2 DESC;
+
+--List the productid, productname, unitprice of the lowest priced product Northwinds sells. 
+SELECT productid, productname, unitprice
+FROM products
+WHERE (unitprice =
+     SELECT MIN (unitprice)
+     FROM products);
+
+--How many orders in the orders table have a bad customerID (either missing or not on file in the customers table.) 
+SELECT COUNT(orderid)
+FROM orders
+WHERE customerid NOT IN (   
+      SELECT customerid
+      FROM customers  ) ; 
+
+--Use a subquery in a FROM to list something interesting. 
+SELECT ProductName,UnitPrice
+FROM (
+    SELECT ProductName, UnitPrice
+    FROM Products) AS ProductList
+WHERE UnitPrice > (
+    SELECT AVG(UnitPrice) FROM Products
+);
+
+--List each order and its Total Value (unitprice * quantity) for all orders shipping into France in descending Total Value order.  
+SELECT O.orderid, SUM(unitprice * quantity) AS totalvalue
+FROM orders O
+    JOIN orderdetailes D
+    ON O.orderid = D.orderid
+    WHERE shipcountry = 'France'
+GROUP BY O.orderid
+ORDER BY 2 DESC;
+
+--Create a Suppliers List showing Supplier CompanyName, and names of all the products sold by each supplier located in Japan.   
+SELECT companyname, productname
+FROM supliers S
+    JOIN products P
+    ON S.suplierid = P.suplierid
+    WHERE S.country = 'Japan'
+;
+
+--Create a “Low Performers” list showing the employees who have less than $100,000 in total sales.  List the employee’s LastName, FirstName followed by their total sales volume (the total dollar value of their orders.)    
+SELECT lastName, firstName,  SUM(unitprice * quantity) AS total sales
+FROM employees E
+    JOIN orders O
+        ON E.employeeid = O.employeeid
+    JOIN orderdetails D 
+	    ON O.orderid  =  D.orderid
+GROUP BY LastName, FirstName
+HAVING  sum(unitprice * quantity) < 100000;
+
+--Are there any Northwinds employees that have no orders?  
+SELECT E.employeeid, lastname, firstname, count(orderid)
+FROM employees E 
+LEFT JOIN orders O
+    ON E.employeeid = O.employeeid 
+	GROUP BY E.employeeid, lastname, firstname
+	ORDER BY E.employeeid;
+
+--Are there any Northwinds customers that have no orders?  
+SELECT C.costumerid, companiname, count(orderid)
+FROM customers C 
+LEFT JOIN orders O
+    ON C.costumerid = O.costumerid 
+	GROUP BY E.costumerid, companiname
+	HAVING count(orderid) = NULL;
+
+--Are there any Northwinds orders that have bad (not on file) customer numbers? 
+SELECT O.costumerid, orderid
+FROM orders O
+LEFT JOIN customers C
+    ON O.costumerid = C.costumerid 
+WHERE C.customerid IS NULL;
+
+--Are there any Shippers that have shipped no Northwinds orders? 
+SELECT S.shipperid, companyname, count(orderid)
+FROM shippers S  
+LEFT OUTER JOIN orders O  
+    ON S.shipperid = O.shipvia 
+GROUP BY S.shipperid, companyname;
+
+        -- DDL & DML--
+--Create an “items” table with the following schema: 
+CREATE TABLE items
+(
+    itemID     INT             primary key,
+    itemcode    VARCHAR(5)      NULL,
+    itemname    VARCHAR(40)     NOT NULL DEFAULT ' ',
+    quantity    INT             NOT NULL DEFAULT 0,
+    price       DECIMAL(9,2)    NOT NULL DEFAULT 0
+    );
+
+--Populate your new table with data from the Products table
+Consisting of 
+INSERT INTO items
+(
+    SELECT  productid,
+            concat(supplierid, categoryid,discontinued),
+            productname, unitsinstock, unitprice
+    FROM    products
+    );
+
+--Check to make sure that your ‘items’ table is available and full of data
+SELECT * FROM items;
+
+--Change the name of the ‘items’ table to ‘demo’  
+ALTER TABLE items
+    RENAME TO 'demo';
+
+-- Change the name of the ‘itemcode’ column to ‘itemclass’ 
+ALTER TABLE items
+    RENAME COLUMN 'itemcode' TO 'itemclass';
+
+--Add a new column ‘iteminfo’ to your ‘demo’ table  
+ALTER TABLE items
+    ADD COLUMN 'iteminfo'   VARCHAR(5)      NULL;
+
+--Add some data to your new column, copying the values from the itemclass column
+UPDATE demo
+    SET 'iteminf' = 'itemclass';
+
+--Take another look at your ALTERed table 
+SELECT * FROM demo;
+
+-- Insert a new row of data into your "demo" table using format # 1 of the INSERT.:
+INSERT INTO demo
+            (itemID, itemclass, itemname, quantity, price, iteminfo)
+        VALUES
+            (101,'1234','Spicy Grillmate', 12, 1.99, '1234');
+
+-- Insert a new row of data into your "demo" table using format # 2 of the INSERT.:
+INSERT INTO demo
+    VALUES
+        (102,'6789','GlobalWarmer', 24, 42.99, '6789');
+
+-- Update the iteminfo column to ‘0000’ for rows where the itemid is greater than 100
+UPDATE demo
+        SET  iteminfo = '0000'
+    WHERE itemid > 100;
+
+
+-- Take another look at your updated table to make sure the updates took place as planned
+SELECT * FROM demo,
+
+-- Delete the rows you just added  to the “demo” table
+DELETE 
+FROM demo
+    WHERE itemid > 100;
+
+-- Drop the “demo” table(remove completely.)
+DROP FROM demo;
+
+-- Create a "TopCustomers" view  using the following SELECT statement to populate the view.
+CREATE VIEW topCustomers AS 
+    SELECT companyname, SUM(unitprice * quantity) AS "Total Sales"
+    FROM customers C JOIN
+        orders O ON C.customerid = O.customerid JOIN
+        orderdetails D ON O.orderid = D.orderid
+    GROUP BY companyname 
+    ORDER BY 2 DESC LIMIT 5;
+
+-- Run a Query Against Your View to ensure that it works
+SELECT * FROM topCustomers;
+
+/*Let’s drop and recreate your view, adding a CASE expression. 
+Add a third column to your view called “Assessment”.
+Set the Assessment column equal to “Needs Focus” if the customer’s total sales is less than $60,000
+Set the Assessment column equal to “Average” if the customer’s total sales is greater than or equal to $60,000 but less than $115,000.
+Otherwise set the Assessment column equal to “Outstanding” if the customer’s total sales is greater than or equal to $115,000.*/
+DROP VIEW TopCustomers ;
+CREATE VIEW topCustomers AS 
+    SELECT companyname, SUM(unitprice * quantity) AS "Total Sales"
+    CASE  
+        WHEN sum(unitprice * quantity) < 60000 THEN 'NeedsFocus'
+      WHEN sum(unitprice * quantity) < 110000 THEN 'Average'
+        ELSE 'Outstanding'
+  END  Assessment
+    FROM customers C JOIN
+        orders O ON C.customerid = O.customerid JOIN
+        orderdetails D ON O.orderid = D.orderid
+    GROUP BY companyname 
+    ORDER BY 2 DESC LIMIT 5;
+
+-- List  the names of the cities in alphabetical order where Classic Models has offices.
+SELECT cities
+FROM offices
+ORDER By cities;
+
+--List the EmployeeNumber, LastName, FirstName, Extension for all employees working out of the Paris office.  
+SELECt EmployeeNumber, LastName, FirstName, Extension
+FROM employees
+WHERE  officecode != 4;
+
+-- List the ProductCode, ProductName, ProductVendor, QuantityInStock and ProductLine for all products with a QuantityInStock between 200 and 1200.
+SELECT productCode, ProductName, ProductVendor, QuantityInStock, ProductLine
+FROM  products 
+WHERE QuantityInStock between 200 and 1200;
+
+-- (Use a SUBQUERY) List the ProductCode, ProductName, ProductVendor, BuyPrice and MSRP for the least expensive (lowest MSRP) product sold by ClassicModels.  (“MSRP” is the Manufacturer’s Suggested Retail Price.) 
+SELECT ProductCode, ProductName, ProductVendor, BuyPrice, MSRP
+FROM Products
+WHERE MSRP =(
+   SELECT MIN(MSRP) FROM products );
+
+--What is the ProductName and Profit of the product that has the highest profit (profit = MSRP minus BuyPrice)
+SELECT ProductName, (MSRP - BuyPrice)  AS Profit
+FROM products
+ORDER BY profit DESC LIMIT 1;
+
+/*List the country and the number of customers from that country for all countries having just two  customers.
+List the countries sorted in ascending alphabetical order.
+Title the column heading for the count of customers as “Customers”.*/
+SELECT countryname, count(*) AS customers
+FROM Customers
+GROUP BY countryname
+HAVING count(*) = 2
+ORDER By 1;
+
+/* List the ProductCode, ProductName, and number of orders for the products with exactly 25 orders.
+Title the column heading for the count of orders as “OrderCount”.*/ 
+SELECT  P.ProductCode, P. ProductName,
+        count(ordernumber) AS OrderCount
+FROM products P
+JOIN ordersDetail O
+    ON P.ProductCode = O.ProductCode
+GROUP BY ProductCode, ProductName
+HAVING count(ordernumber) = 25
